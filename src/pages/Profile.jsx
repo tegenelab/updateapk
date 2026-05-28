@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, HelpCircle, Mail, MessageSquare, ChevronRight, CheckCircle2, ShieldAlert, Moon, Sun, Edit3, Palette, Save, X } from 'lucide-react';
+import { Calendar, HelpCircle, MessageSquare, ChevronRight, ShieldAlert, Moon, Sun, Edit3, Palette, Save, X } from 'lucide-react';
 import { db, getReputationLevel } from '../db/db';
 import { CATEGORIES } from '../db/categories';
 import { formatRelativeTime } from './Home';
@@ -23,12 +23,9 @@ const getInitials = (name) => {
 
 export const Profile = ({ onNavigate, onShowToast }) => {
   const [currentUser, setCurrentUser] = useState(null);
-  const [emailInput, setEmailInput] = useState('');
-  const [linkLoading, setLinkLoading] = useState(false);
   const [activityTab, setActivityTab] = useState('questions');
   const [userQuestions, setUserQuestions] = useState([]);
   const [userAnswers, setUserAnswers] = useState([]);
-  const [emailError, setEmailError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [avatarTaps, setAvatarTaps] = useState(0);
   const [showEmergency, setShowEmergency] = useState(false);
@@ -117,30 +114,6 @@ export const Profile = ({ onNavigate, onShowToast }) => {
       loadUserData();
     });
   }, []);
-
-  const handleLinkEmail = (e) => {
-    e.preventDefault();
-    setEmailError('');
-
-    if (!emailInput.trim()) {
-      setEmailError('Please enter an email address.');
-      return;
-    }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(emailInput.trim())) {
-      setEmailError('Please enter a valid email address.');
-      return;
-    }
-
-    setLinkLoading(true);
-    setTimeout(async () => {
-      await db.linkEmail(emailInput.trim());
-      setLinkLoading(false);
-      onShowToast('Email linked successfully! Account secured.');
-      await loadUserData();
-      setEmailInput('');
-    }, 800);
-  };
 
   const handleSaveBio = async () => {
     setSaving(true);
@@ -399,52 +372,6 @@ export const Profile = ({ onNavigate, onShowToast }) => {
               <span className="text-lg font-extrabold text-brand-primary">{userAnswers.length}</span>
             </div>
           </div>
-        </div>
-
-        {/* Account Security (Link Email) */}
-        <div className="bg-white border border-brand-surface rounded-2xl p-4 space-y-3 shadow-sm">
-          <div className="flex items-center gap-2">
-            <Mail className="w-4.5 h-4.5 text-accent-green" />
-            <h4 className="text-xs font-bold text-brand-primary">Secure Reputation</h4>
-          </div>
-          
-          <p className="text-[10px] text-brand-secondary leading-relaxed">
-            Link an email address to save your reputation score and recover this anonymous username if you change devices.
-          </p>
-
-          {currentUser.emailLinked ? (
-            <div className="p-3 bg-accent-green/10 border border-accent-green/20 rounded-xl text-xs text-accent-green font-semibold flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-              <div className="truncate">
-                <span>Linked to: </span>
-                <span className="font-bold">{currentUser.email || 'linked_user@mail.com'}</span>
-              </div>
-            </div>
-          ) : (
-            <form onSubmit={handleLinkEmail} className="space-y-2">
-              {emailError && (
-                <div className="text-[10px] text-accent-red font-semibold">
-                  {emailError}
-                </div>
-              )}
-              <div className="flex items-center gap-2">
-                <input 
-                  type="email"
-                  placeholder="Enter email address..."
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  className="flex-grow px-3 py-2 bg-brand-surface placeholder-brand-muted/70 text-xs rounded-xl border-none focus:ring-1 focus:ring-accent-green/50 text-brand-primary transition-custom"
-                />
-                <button
-                  type="submit"
-                  disabled={linkLoading || !emailInput}
-                  className="py-2 px-3 bg-brand-primary hover:bg-brand-secondary text-white text-xs font-bold rounded-xl active:scale-95 active:opacity-80 disabled:opacity-50 disabled:pointer-events-none transition-custom flex-shrink-0"
-                >
-                  {linkLoading ? 'Linking...' : 'Link'}
-                </button>
-              </div>
-            </form>
-          )}
         </div>
 
         {/* Login with Telegram */}
