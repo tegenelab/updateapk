@@ -1001,9 +1001,12 @@ export const db = {
   getChatMessages: async (limit = 50, beforeId = null) => {
     let query = supabase
       .from('chat_messages')
-      .select('id, user_id, username, content, created_at')
+      .select('id, user_id, username, content, reply_to, created_at')
       .order('created_at', { ascending: false })
       .limit(limit);
+
+
+
 
     if (beforeId) {
       // For pagination: fetch messages older than a cursor message's timestamp
@@ -1074,7 +1077,7 @@ export const db = {
   getNewChatMessages: async (afterTimestamp) => {
     const { data, error } = await supabase
       .from('chat_messages')
-      .select('id, user_id, username, content, created_at')
+      .select('id, user_id, username, content, reply_to, created_at')
       .gt('created_at', afterTimestamp)
       .order('created_at', { ascending: false })
       .limit(50); // Get at most 50 new messages at once
@@ -1154,7 +1157,7 @@ export const db = {
     if (replyToId) insertPayload.reply_to = replyToId;
 
     const { data, error } = await supabase.from('chat_messages').insert([insertPayload])
-      .select('id, user_id, username, content, created_at').maybeSingle();
+      .select('id, user_id, username, content, reply_to, created_at').maybeSingle();
 
     if (error) return { success: false, message: error.message };
     if (!data) return { success: false, message: 'Message sent but no confirmation received.' };
