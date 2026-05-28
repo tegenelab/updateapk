@@ -61,7 +61,7 @@ const StatusBar = memo(() => {
   }, []);
 
   return (
-    <div className="hidden md:flex h-10 px-6 items-center justify-between text-xs font-bold text-brand-primary bg-white select-none z-10 sticky top-0 border-b border-brand-surface/20 shrink-0">
+    <div className="hidden lg:flex h-10 px-6 items-center justify-between text-xs font-bold text-brand-primary bg-white select-none z-10 sticky top-0 border-b border-brand-surface/20 shrink-0">
       <span className="text-[11px] font-extrabold tracking-tight pt-1">
         {currentTime || '10:55 AM'}
       </span>
@@ -231,11 +231,11 @@ function App() {
   };
 
   return (
-    <div className="h-screen md:h-auto md:min-h-screen bg-brand-surface/40 flex items-center justify-center p-0 md:p-6 font-sans">
+    <div className="h-screen lg:h-auto lg:min-h-screen bg-brand-surface/40 flex items-center justify-center p-0 lg:p-6 font-sans">
       
-      <div className="w-full h-full md:w-[412px] md:h-[840px] md:max-w-md bg-white md:rounded-[40px] md:shadow-2xl md:border-[10px] md:border-brand-primary flex flex-col relative overflow-hidden md:aspect-[9/19] select-none">
+      <div className="w-full h-full lg:w-[412px] lg:h-[840px] lg:max-w-md bg-white lg:rounded-[40px] lg:shadow-2xl lg:border-[10px] lg:border-brand-primary flex flex-col relative overflow-hidden lg:aspect-[9/19] select-none">
         
-        <div className="hidden md:block absolute top-0 left-1/2 -translate-x-1/2 w-32 h-5 bg-brand-primary rounded-b-2xl z-50">
+        <div className="hidden lg:block absolute top-0 left-1/2 -translate-x-1/2 w-32 h-5 bg-brand-primary rounded-b-2xl z-50">
           <div className="w-2 h-2 rounded-full bg-slate-800 absolute right-6 top-1/2 -translate-y-1/2" />
           <div className="w-6 h-1 bg-slate-900 absolute left-1/2 -translate-x-1/2 top-1 rounded-full" />
         </div>
