@@ -404,7 +404,7 @@ export const Chat = ({ onNavigate, onShowToast }) => {
     if (res.success) {
       db.trackEvent('chat_message', { charCount: text.length });
       setMessages((prev) =>
-        prev.map((m) => (m.id === tempId ? { ...res.message } : m))
+        prev.map((m) => (m.id === tempId ? { ...res.message, replyUsername: m.replyUsername, replyContent: m.replyContent } : m))
       );
     } else {
       // Rollback optimistic insert
