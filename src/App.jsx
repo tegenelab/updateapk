@@ -18,7 +18,7 @@ const EventsPage    = lazy(() => import('./pages/Events'));
 // Restore dark mode preference on mount
 (function initTheme() {
   try {
-    if (localStorage.getItem('aa_dark_mode') === '1') {
+    if (localStorage.getItem('aa_dark_mode') !== '0') {
       document.documentElement.setAttribute('data-theme', 'dark');
     }
   } catch (_) {}

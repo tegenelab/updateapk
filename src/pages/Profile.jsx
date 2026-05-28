@@ -30,7 +30,7 @@ export const Profile = ({ onNavigate, onShowToast }) => {
   const [avatarTaps, setAvatarTaps] = useState(0);
   const [showEmergency, setShowEmergency] = useState(false);
 
-  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('aa_dark_mode') === '1');
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('aa_dark_mode') !== '0');
   const [editingBio, setEditingBio] = useState(false);
   const [bioInput, setBioInput] = useState('');
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
@@ -42,7 +42,7 @@ export const Profile = ({ onNavigate, onShowToast }) => {
     } else {
       document.documentElement.removeAttribute('data-theme');
     }
-    localStorage.setItem('aa_dark_mode', darkMode ? '1' : '0');
+    localStorage.setItem('aa_dark_mode', darkMode ? '0' : '1');
   }, [darkMode]);
 
   const handleAvatarClick = async () => {
