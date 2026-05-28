@@ -54,23 +54,41 @@ const hexToRgb = (hex) => {
   };
 };
 
-const MessageBubble = memo(({ msg, isOwn, onAvatarClick, onOptionsClick }) => {
+const MessageBubble = memo(({ msg, isOwn, onAvatarClick, onOptionsClick, onReply }) => {
   const color = msg.avatarColor || '#22C55E';
   const rgb = hexToRgb(color);
+
+  const replyPreview = msg.replyUsername && msg.replyContent && (
+    <div className={`mb-1.5 pl-2 border-l-2 ${isOwn ? 'border-white/40' : 'border-brand-muted/30'}`}>
+      <p className={`text-[9px] font-extrabold ${isOwn ? 'text-white/70' : 'text-brand-muted'} truncate`}>{msg.replyUsername}</p>
+      <p className={`text-[10px] ${isOwn ? 'text-white/60' : 'text-brand-secondary/70'} leading-snug line-clamp-1`}>{msg.replyContent}</p>
+    </div>
+  );
+
   if (isOwn) {
     return (
       <div className="flex flex-col items-end gap-0.5 mb-2 pl-10 group">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
           {!msg._pending && (
-            <button 
-              onClick={() => onOptionsClick(msg)}
-              className="p-1 rounded-full text-brand-muted hover:bg-brand-surface opacity-0 group-hover:opacity-100 transition-opacity"
-            >
-              <MoreVertical className="w-3.5 h-3.5" />
-            </button>
+            <>
+              <button
+                onClick={() => onReply(msg)}
+                className="p-1 rounded-full text-brand-muted hover:bg-brand-surface opacity-0 group-hover:opacity-100 transition-opacity"
+                title="Reply"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>
+              </button>
+              <button 
+                onClick={() => onOptionsClick(msg)}
+                className="p-1 rounded-full text-brand-muted hover:bg-brand-surface opacity-0 group-hover:opacity-100 transition-opacity"
+              >
+                <MoreVertical className="w-3.5 h-3.5" />
+              </button>
+            </>
           )}
           <div className="text-white px-3.5 py-2 rounded-[18px] rounded-tr-sm max-w-full shadow-sm"
             style={{ backgroundColor: color }}>
+            {replyPreview}
             <p className="text-[13px] leading-snug break-words whitespace-pre-wrap">{msg.content}</p>
           </div>
         </div>
@@ -82,7 +100,7 @@ const MessageBubble = memo(({ msg, isOwn, onAvatarClick, onOptionsClick }) => {
   }
 
   return (
-    <div className="flex items-end gap-2 mb-2 pr-10">
+    <div className="flex items-end gap-2 mb-2 pr-10 group">
       <button 
         onClick={() => onAvatarClick(msg.userId, msg.username, msg.avatarColor)}
         className="w-7 h-7 rounded-full border-2 border-white flex items-center justify-center text-[10px] font-extrabold text-white flex-shrink-0 shadow-sm active:scale-95 transition-transform"
@@ -97,9 +115,27 @@ const MessageBubble = memo(({ msg, isOwn, onAvatarClick, onOptionsClick }) => {
         >
           {msg.username}
         </button>
-        <div className="px-3.5 py-2 rounded-[18px] rounded-tl-sm shadow-sm max-w-full"
-          style={{ backgroundColor: `rgba(${rgb.r},${rgb.g},${rgb.b},0.08)`, borderLeft: `3px solid ${color}` }}>
-          <p className="text-[13px] text-brand-primary leading-snug break-words whitespace-pre-wrap">{msg.content}</p>
+        <div className="flex items-start gap-1">
+          <div className="px-3.5 py-2 rounded-[18px] rounded-tl-sm shadow-sm max-w-full"
+            style={{ backgroundColor: `rgba(${rgb.r},${rgb.g},${rgb.b},0.08)`, borderLeft: `3px solid ${color}` }}>
+            {replyPreview}
+            <p className="text-[13px] text-brand-primary leading-snug break-words whitespace-pre-wrap">{msg.content}</p>
+          </div>
+          <div className="flex flex-col gap-1 pt-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            <button
+              onClick={() => onReply(msg)}
+              className="p-1 rounded-full text-brand-muted hover:bg-brand-surface"
+              title="Reply"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>
+            </button>
+            <button
+              onClick={() => onOptionsClick(msg)}
+              className="p-1 rounded-full text-brand-muted hover:bg-brand-surface"
+            >
+              <MoreVertical className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
         <span className="text-[9px] text-brand-muted pl-1">
           {msg._edited ? 'edited · ' : ''}{formatTime(msg.createdAt)}
@@ -142,6 +178,7 @@ export const Chat = ({ onNavigate, onShowToast }) => {
   const [viewProfile, setViewProfile] = useState(null); // { id, username }
   const [actionMenuMsg, setActionMenuMsg] = useState(null); // msg object
   const [editingMsg, setEditingMsg] = useState(null); // msg object
+  const [replyToMsg, setReplyToMsg] = useState(null); // msg object
 
   const bottomRef   = useRef(null);
   const listRef     = useRef(null);
@@ -339,6 +376,8 @@ export const Chat = ({ onNavigate, onShowToast }) => {
       return;
     }
 
+    const replyingToId = replyToMsg?.id || null;
+
     // Optimistic UI — append immediately with a temp id
     const tempId = `tmp-${Date.now()}`;
     const optimistic = {
@@ -349,13 +388,17 @@ export const Chat = ({ onNavigate, onShowToast }) => {
       createdAt: new Date().toISOString(),
       avatarColor: currentUser?.avatarColor || '#22C55E',
       _pending: true,
+      replyTo: replyingToId,
+      replyUsername: replyToMsg?.username || null,
+      replyContent: replyToMsg?.content || null,
     };
     setMessages((prev) => [...prev, optimistic]);
     setInput('');
+    setReplyToMsg(null);
     setSending(true);
     setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
 
-    const res = await db.sendChatMessage(text);
+    const res = await db.sendChatMessage(text, replyingToId);
     setSending(false);
 
     if (res.success) {
@@ -495,6 +538,7 @@ export const Chat = ({ onNavigate, onShowToast }) => {
               isOwn={item.userId === currentUser?.id || item._pending}
               onAvatarClick={(id, name, color) => setViewProfile({ id, username: name, avatarColor: color })}
               onOptionsClick={(msg) => setActionMenuMsg(msg)}
+              onReply={(msg) => { if (msg.id !== replyToMsg?.id) setReplyToMsg(msg); inputRef.current?.focus(); }}
             />
           )
         )}
@@ -505,9 +549,21 @@ export const Chat = ({ onNavigate, onShowToast }) => {
 
       {/* 3. INPUT BAR */}
       <div className="shrink-0 border-t border-brand-surface bg-white px-3 pt-2.5 pb-3 relative">
+        {/* Reply Context Bar */}
+        {replyToMsg && !editingMsg && (
+          <div className="absolute left-0 right-0 -top-10 h-10 bg-accent-green/5 backdrop-blur-sm border-t border-b border-accent-green/20 flex items-center justify-between px-4">
+            <span className="text-[11px] font-bold text-accent-green flex items-center gap-1 truncate min-w-0">
+              <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>
+              Replying to <span className="truncate font-extrabold">{replyToMsg.username}</span>
+            </span>
+            <button onClick={() => setReplyToMsg(null)} className="p-1 text-brand-muted hover:text-accent-green shrink-0">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
         {/* Edit Context Bar */}
         {editingMsg && (
-          <div className="absolute left-0 right-0 -top-10 h-10 bg-brand-surface/90 backdrop-blur-sm border-t border-brand-surface flex items-center justify-between px-4">
+          <div className="absolute left-0 right-0 -top-10 h-10 bg-brand-surface/90 backdrop-blur-sm border-t border-b border-brand-surface flex items-center justify-between px-4">
             <span className="text-[11px] font-bold text-accent-green flex items-center gap-1">
               <Edit2 className="w-3 h-3" /> Editing message
             </span>
@@ -597,6 +653,18 @@ export const Chat = ({ onNavigate, onShowToast }) => {
             <div className="w-12 h-1.5 bg-brand-surface rounded-full mx-auto mb-4 sm:hidden" />
             
             <div className="space-y-2">
+              <button 
+                onClick={() => { 
+                  setReplyToMsg(actionMenuMsg);
+                  setActionMenuMsg(null);
+                  inputRef.current?.focus();
+                }}
+                className="w-full flex items-center gap-3 p-4 rounded-2xl bg-brand-surface/30 hover:bg-brand-surface transition-colors text-brand-primary font-bold active:scale-[0.98]"
+              >
+                <svg className="w-5 h-5 text-accent-green" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>
+                Reply
+              </button>
+
               <button 
                 onClick={() => { 
                   setEditingMsg(actionMenuMsg); 

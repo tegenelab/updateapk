@@ -998,7 +998,7 @@ export const db = {
   getChatMessages: async (limit = 50, beforeId = null) => {
     let query = supabase
       .from('chat_messages')
-      .select('id, user_id, username, content, created_at')
+      .select('id, user_id, username, content, reply_to, created_at')
       .order('created_at', { ascending: false })
       .limit(limit);
 
@@ -1032,8 +1032,28 @@ export const db = {
       username: m.username,
       content: m.content,
       createdAt: m.created_at,
-      avatarColor: userColors[m.user_id] || '#22C55E'
+      avatarColor: userColors[m.user_id] || '#22C55E',
+      replyTo: m.reply_to || null
     }));
+
+    // Batch resolve reply previews
+    const replyIds = mapped.filter(m => m.replyTo).map(m => m.replyTo);
+    if (replyIds.length > 0) {
+      const { data: replies } = await supabase
+        .from('chat_messages')
+        .select('id, username, content')
+        .in('id', replyIds);
+      if (replies) {
+        const replyMap = {};
+        replies.forEach(r => { replyMap[r.id] = { username: r.username, content: r.content }; });
+        mapped.forEach(m => {
+          if (m.replyTo && replyMap[m.replyTo]) {
+            m.replyUsername = replyMap[m.replyTo].username;
+            m.replyContent = replyMap[m.replyTo].content;
+          }
+        });
+      }
+    }
 
     if (!beforeId) {
       const toCache = mapped.slice(-50);
@@ -1048,7 +1068,7 @@ export const db = {
   getNewChatMessages: async (afterTimestamp) => {
     const { data, error } = await supabase
       .from('chat_messages')
-      .select('id, user_id, username, content, created_at')
+      .select('id, user_id, username, content, reply_to, created_at')
       .gt('created_at', afterTimestamp)
       .order('created_at', { ascending: false })
       .limit(50); // Get at most 50 new messages at once
@@ -1062,18 +1082,38 @@ export const db = {
         users.forEach(u => { userColors[u.id] = u.avatar_color || '#22C55E'; });
       }
     }
-    return data.reverse().map(m => ({
+    const mapped = data.reverse().map(m => ({
       id: m.id,
       userId: m.user_id,
       username: m.username,
       content: m.content,
       createdAt: m.created_at,
-      avatarColor: userColors[m.user_id] || '#22C55E'
+      avatarColor: userColors[m.user_id] || '#22C55E',
+      replyTo: m.reply_to || null
     }));
+    // Batch resolve reply previews
+    const replyIds = mapped.filter(m => m.replyTo).map(m => m.replyTo);
+    if (replyIds.length > 0) {
+      const { data: replies } = await supabase
+        .from('chat_messages')
+        .select('id, username, content')
+        .in('id', replyIds);
+      if (replies) {
+        const replyMap = {};
+        replies.forEach(r => { replyMap[r.id] = { username: r.username, content: r.content }; });
+        mapped.forEach(m => {
+          if (m.replyTo && replyMap[m.replyTo]) {
+            m.replyUsername = replyMap[m.replyTo].username;
+            m.replyContent = replyMap[m.replyTo].content;
+          }
+        });
+      }
+    }
+    return mapped;
   },
 
   // Send a chat message — optimistic: insert locally, then persist
-  sendChatMessage: async (content) => {
+  sendChatMessage: async (content, replyToId) => {
     let currUser = await db.getCurrentUser();
     if (!currUser) return { success: false, message: 'Not logged in' };
 
@@ -1081,8 +1121,6 @@ export const db = {
     if (!trimmed) return { success: false, message: 'Message is empty' };
     if (trimmed.length > 500) return { success: false, message: 'Message too long (max 500 chars)' };
 
-    // Verify the user_id exists in Supabase — stale after a DB reset
-    // If user_id is null or doesn't exist remotely, re-sync before sending
     let safeUserId = currUser.id || null;
     if (safeUserId) {
       const { data: userCheck } = await supabase
@@ -1092,7 +1130,6 @@ export const db = {
         .maybeSingle();
 
       if (!userCheck) {
-        // User record gone (DB reset) — force a re-sync
         localStorage.removeItem('aa_current_user');
         dbCache.currentUser = null;
         currUser = await db.initCurrentUser();
@@ -1100,11 +1137,15 @@ export const db = {
       }
     }
 
-    const { data, error } = await supabase.from('chat_messages').insert([{
+    const insertPayload = {
       user_id: safeUserId,
       username: currUser.username || 'Anonymous',
       content: trimmed
-    }]).select('id, user_id, username, content, created_at').maybeSingle();
+    };
+    if (replyToId) insertPayload.reply_to = replyToId;
+
+    const { data, error } = await supabase.from('chat_messages').insert([insertPayload])
+      .select('id, user_id, username, content, reply_to, created_at').maybeSingle();
 
     if (error) return { success: false, message: error.message };
     if (!data) return { success: false, message: 'Message sent but no confirmation received.' };
@@ -1116,7 +1157,8 @@ export const db = {
         username: data.username,
         content: data.content,
         createdAt: data.created_at,
-        avatarColor: currUser.avatarColor || '#22C55E'
+        avatarColor: currUser.avatarColor || '#22C55E',
+        replyTo: data.reply_to || null
       }
     };
   },

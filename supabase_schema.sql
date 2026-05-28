@@ -351,6 +351,7 @@ CREATE TABLE public.chat_messages (
     user_id UUID REFERENCES public.users(id) ON DELETE SET NULL,
     username TEXT NOT NULL,
     content TEXT NOT NULL CHECK (char_length(content) <= 500),
+    reply_to UUID REFERENCES public.chat_messages(id) ON DELETE SET NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
