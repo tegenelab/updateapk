@@ -1175,6 +1175,7 @@ export const db = {
       .from('users')
       .select('*')
       .ilike('telegram', tg)
+      .limit(1)
       .maybeSingle();
 
     if (error || !data) return { recovered: false };
