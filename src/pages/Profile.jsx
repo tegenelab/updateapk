@@ -468,8 +468,8 @@ export const Profile = ({ onNavigate, onShowToast }) => {
             </div>
           ) : (
             <TelegramLogin
-              onLinked={(username) => {
-                setCurrentUser(prev => ({ ...prev, telegram: username }));
+              onLinked={(user) => {
+                setCurrentUser(user);
                 onShowToast('Telegram linked!');
               }}
               onError={(msg) => onShowToast(msg, true)}

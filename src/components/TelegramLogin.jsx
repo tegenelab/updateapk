@@ -23,7 +23,7 @@ const processToken = async (idToken, onLinked, onError) => {
     const recovered = await db.recoverByTelegram(username);
     if (recovered.recovered) {
       db.trackEvent('telegram_recovery', { id: payload.sub, username });
-      onLinked?.(username);
+      onLinked?.(recovered.user);
       return;
     }
 
@@ -36,7 +36,8 @@ const processToken = async (idToken, onLinked, onError) => {
     const res = await db.updateProfile({ telegram: username });
     if (res.success) {
       db.trackEvent('telegram_login', { id: payload.sub });
-      onLinked?.(username);
+      const updated = await db.getCurrentUser();
+      onLinked?.(updated);
     } else {
       onError?.(res.message);
     }
