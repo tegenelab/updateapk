@@ -1,0 +1,8 @@
+{
+  "appId": "com.example.madingo",
+  "plugins": {
+    "CapacitorUpdater": {
+      "appId": "com.example.madingo"
+    }
+  }
+}
