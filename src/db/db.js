@@ -578,6 +578,9 @@ export const db = {
     db.incrementRateLimit('question');
     await db.recalculateReputation(currUser.tempId);
     
+    // Force feed cache to refresh on next load
+    cacheWrite(CACHE_KEYS.feedTime, 0);
+    
     return { 
       success: true, 
       question: {
@@ -998,7 +1001,7 @@ export const db = {
   getChatMessages: async (limit = 50, beforeId = null) => {
     let query = supabase
       .from('chat_messages')
-      .select('id, user_id, username, content, reply_to, created_at')
+      .select('id, user_id, username, content, created_at')
       .order('created_at', { ascending: false })
       .limit(limit);
 
@@ -1036,22 +1039,25 @@ export const db = {
       replyTo: m.reply_to || null
     }));
 
-    // Batch resolve reply previews
-    const replyIds = mapped.filter(m => m.replyTo).map(m => m.replyTo);
-    if (replyIds.length > 0) {
-      const { data: replies } = await supabase
-        .from('chat_messages')
-        .select('id, username, content')
-        .in('id', replyIds);
-      if (replies) {
-        const replyMap = {};
-        replies.forEach(r => { replyMap[r.id] = { username: r.username, content: r.content }; });
-        mapped.forEach(m => {
-          if (m.replyTo && replyMap[m.replyTo]) {
-            m.replyUsername = replyMap[m.replyTo].username;
-            m.replyContent = replyMap[m.replyTo].content;
-          }
-        });
+    // If reply_to column doesn't exist, all replyTo will be null — skip batch resolve
+    const hasReplyColumn = mapped.some(m => m.replyTo);
+    if (hasReplyColumn) {
+      const replyIds = mapped.filter(m => m.replyTo).map(m => m.replyTo);
+      if (replyIds.length > 0) {
+        const { data: replies } = await supabase
+          .from('chat_messages')
+          .select('id, username, content')
+          .in('id', replyIds);
+        if (replies) {
+          const replyMap = {};
+          replies.forEach(r => { replyMap[r.id] = { username: r.username, content: r.content }; });
+          mapped.forEach(m => {
+            if (m.replyTo && replyMap[m.replyTo]) {
+              m.replyUsername = replyMap[m.replyTo].username;
+              m.replyContent = replyMap[m.replyTo].content;
+            }
+          });
+        }
       }
     }
 
@@ -1068,7 +1074,7 @@ export const db = {
   getNewChatMessages: async (afterTimestamp) => {
     const { data, error } = await supabase
       .from('chat_messages')
-      .select('id, user_id, username, content, reply_to, created_at')
+      .select('id, user_id, username, content, created_at')
       .gt('created_at', afterTimestamp)
       .order('created_at', { ascending: false })
       .limit(50); // Get at most 50 new messages at once
@@ -1091,22 +1097,25 @@ export const db = {
       avatarColor: userColors[m.user_id] || '#22C55E',
       replyTo: m.reply_to || null
     }));
-    // Batch resolve reply previews
-    const replyIds = mapped.filter(m => m.replyTo).map(m => m.replyTo);
-    if (replyIds.length > 0) {
-      const { data: replies } = await supabase
-        .from('chat_messages')
-        .select('id, username, content')
-        .in('id', replyIds);
-      if (replies) {
-        const replyMap = {};
-        replies.forEach(r => { replyMap[r.id] = { username: r.username, content: r.content }; });
-        mapped.forEach(m => {
-          if (m.replyTo && replyMap[m.replyTo]) {
-            m.replyUsername = replyMap[m.replyTo].username;
-            m.replyContent = replyMap[m.replyTo].content;
-          }
-        });
+    // Only resolve reply previews if the column exists
+    const hasReplyColumn = mapped.some(m => m.replyTo);
+    if (hasReplyColumn) {
+      const replyIds = mapped.filter(m => m.replyTo).map(m => m.replyTo);
+      if (replyIds.length > 0) {
+        const { data: replies } = await supabase
+          .from('chat_messages')
+          .select('id, username, content')
+          .in('id', replyIds);
+        if (replies) {
+          const replyMap = {};
+          replies.forEach(r => { replyMap[r.id] = { username: r.username, content: r.content }; });
+          mapped.forEach(m => {
+            if (m.replyTo && replyMap[m.replyTo]) {
+              m.replyUsername = replyMap[m.replyTo].username;
+              m.replyContent = replyMap[m.replyTo].content;
+            }
+          });
+        }
       }
     }
     return mapped;
@@ -1145,7 +1154,7 @@ export const db = {
     if (replyToId) insertPayload.reply_to = replyToId;
 
     const { data, error } = await supabase.from('chat_messages').insert([insertPayload])
-      .select('id, user_id, username, content, reply_to, created_at').maybeSingle();
+      .select('id, user_id, username, content, created_at').maybeSingle();
 
     if (error) return { success: false, message: error.message };
     if (!data) return { success: false, message: 'Message sent but no confirmation received.' };
@@ -1158,7 +1167,7 @@ export const db = {
         content: data.content,
         createdAt: data.created_at,
         avatarColor: currUser.avatarColor || '#22C55E',
-        replyTo: data.reply_to || null
+        replyTo: replyToId || null
       }
     };
   },
