@@ -1154,17 +1154,51 @@ export const db = {
     const updates = {};
     if (bio !== undefined) updates.bio = bio.trim();
     if (avatarColor !== undefined) updates.avatar_color = avatarColor;
-    if (telegram !== undefined) updates.telegram = telegram.replace('@', '').trim();
+    if (telegram !== undefined) updates.telegram = telegram.replace('@', '').trim().toLowerCase();
 
     const { error } = await supabase.from('users').update(updates).eq('id', currUser.id);
     if (error) return { success: false, message: error.message };
 
     if (bio !== undefined) currUser.bio = bio.trim();
     if (avatarColor !== undefined) currUser.avatarColor = avatarColor;
-    if (telegram !== undefined) currUser.telegram = telegram.replace('@', '').trim();
+    if (telegram !== undefined) currUser.telegram = telegram.replace('@', '').trim().toLowerCase();
     localStorage.setItem('aa_current_user', JSON.stringify(currUser));
 
     return { success: true };
+  },
+
+  // --- TELEGRAM RECOVERY ---
+
+  recoverByTelegram: async (telegramUsername) => {
+    const tg = telegramUsername.replace('@', '').trim().toLowerCase();
+    const { data, error } = await supabase
+      .from('users')
+      .select('*')
+      .ilike('telegram', tg)
+      .maybeSingle();
+
+    if (error || !data) return { recovered: false };
+
+    const recovered = {
+      id: data.id,
+      tempId: data.temp_id,
+      username: data.username,
+      reputation: data.reputation,
+      questionsAsked: data.questions_asked,
+      answersGiven: data.answers_given,
+      emailLinked: data.email_linked,
+      email: data.email || '',
+      isAdmin: data.is_admin,
+      bio: data.bio || '',
+      avatarColor: data.avatar_color || '#22C55E',
+      telegram: data.telegram || '',
+      createdAt: data.created_at,
+    };
+
+    localStorage.setItem('aa_current_user', JSON.stringify(recovered));
+    dbCache.currentUser = recovered;
+
+    return { recovered: true, user: recovered };
   },
 
   // --- EVENTS ---

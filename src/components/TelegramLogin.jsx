@@ -17,7 +17,22 @@ const exchangeCode = async (code) => {
 const processToken = async (idToken, onLinked, onError) => {
   try {
     const payload = JSON.parse(atob(idToken.split('.')[1]));
-    const username = payload.preferred_username || '';
+    const username = (payload.preferred_username || '').toLowerCase();
+
+    // Try to recover existing account first
+    const recovered = await db.recoverByTelegram(username);
+    if (recovered.recovered) {
+      db.trackEvent('telegram_recovery', { id: payload.sub, username });
+      onLinked?.(username);
+      return;
+    }
+
+    // First-time link — save telegram on current profile
+    const currUser = await db.getCurrentUser();
+    if (!currUser?.id) {
+      // No current user, create one linked to telegram
+      await db.initCurrentUser({ username });
+    }
     const res = await db.updateProfile({ telegram: username });
     if (res.success) {
       db.trackEvent('telegram_login', { id: payload.sub });
