@@ -427,23 +427,23 @@ export const Home = ({ onNavigate, onShowToast }) => {
   return (
     <div className="flex flex-col h-full bg-white relative">
       {/* 1. TOP HEADER */}
-      <div className="px-5 pt-3 pb-2 flex items-center justify-between border-b border-brand-surface sticky top-0 bg-white z-10 safe-top">
-        <div className="flex items-center gap-2">
-          <span className="text-2xl select-none leading-none">🦁</span>
-          <h1 className="text-base font-extrabold text-brand-primary tracking-tight leading-none">
+      <div className="px-5 pt-3.5 pb-2.5 flex items-center justify-between border-b border-brand-surface sticky top-0 bg-white z-10 safe-top">
+        <div className="flex items-center gap-2.5">
+          <span className="text-3xl select-none leading-none">🦁</span>
+          <h1 className="text-lg font-extrabold text-brand-primary tracking-tight leading-none">
             Ask <span className="text-accent-green">Addis</span>
           </h1>
         </div>
 
-        <div className="flex items-center gap-1.5 flex-shrink-0">
+        <div className="flex items-center gap-2 flex-shrink-0">
           <button 
             onClick={() => setShowNotifDrawer(true)}
-            className="relative p-2 bg-brand-surface hover:bg-brand-surface/80 rounded-full border border-brand-surface transition-custom active:scale-90 text-brand-secondary"
+            className="relative p-2.5 bg-brand-surface hover:bg-brand-surface/80 rounded-full border border-brand-surface transition-custom active:scale-90 text-brand-secondary"
             title="Notifications"
           >
-            <Bell className="w-4 h-4" />
+            <Bell className="w-5 h-5" />
             {unreadNotifCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 bg-accent-red text-white text-[8px] font-extrabold rounded-full flex items-center justify-center border-2 border-white animate-bounce">
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-accent-red text-white text-[9px] font-extrabold rounded-full flex items-center justify-center border-2 border-white animate-bounce">
                 {unreadNotifCount}
               </span>
             )}
@@ -451,15 +451,15 @@ export const Home = ({ onNavigate, onShowToast }) => {
 
           <button 
             onClick={() => onNavigate('profile')}
-            className="flex items-center gap-1.5 py-1 pl-1.5 pr-2.5 bg-brand-surface hover:bg-brand-surface/80 rounded-full border border-brand-surface transition-custom active:scale-95"
+            className="flex items-center gap-1.5 py-1.5 pl-1.5 pr-3 bg-brand-surface hover:bg-brand-surface/80 rounded-full border border-brand-surface transition-custom active:scale-95"
           >
             <div
-              className="w-6 h-6 rounded-full flex items-center justify-center text-white text-[8px] font-extrabold shadow-sm flex-shrink-0"
+              className="w-7 h-7 rounded-full flex items-center justify-center text-white text-[10px] font-extrabold shadow-sm flex-shrink-0"
               style={{ backgroundColor: currentUser?.avatarColor || '#22C55E' }}
             >
               {currentUser ? currentUser.username.substring(0, 2).toUpperCase() : '?'}
             </div>
-            <span className="text-[9px] font-extrabold text-brand-secondary leading-none">
+            <span className="text-[11px] font-extrabold text-brand-secondary leading-none">
               {currentUser ? currentUser.reputation : 0}
             </span>
           </button>
