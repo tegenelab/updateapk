@@ -14,6 +14,7 @@ const ModerationPanel = lazy(() => import('./pages/Moderation'));
 const EmergencyPage = lazy(() => import('./pages/Emergency'));
 const ChatPage      = lazy(() => import('./pages/Chat'));
 const EventsPage    = lazy(() => import('./pages/Events'));
+const EventDetailPage = lazy(() => import('./pages/EventDetail'));
 
 // Restore dark mode preference on mount
 (function initTheme() {
@@ -210,6 +211,15 @@ function App() {
       case 'events':
         return (
           <EventsPage
+            onNavigate={navigate}
+            onShowToast={showToast}
+          />
+        );
+
+      case 'event-detail':
+        return (
+          <EventDetailPage
+            eventId={screenParams.id}
             onNavigate={navigate}
             onShowToast={showToast}
           />

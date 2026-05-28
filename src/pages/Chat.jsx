@@ -148,6 +148,54 @@ export const Chat = ({ onNavigate, onShowToast }) => {
   const oldestIdRef = useRef(null);
   const inputRef    = useRef(null);
 
+  // Pull-to-refresh
+  const [pullDistance, setPullDistance] = useState(0);
+  const pullStartY = useRef(0);
+  const isPulling = useRef(false);
+  const MAX_PULL = 80;
+  const THRESHOLD = 60;
+
+  const handleTouchStart = (e) => {
+    if (listRef.current && listRef.current.scrollTop <= 0) {
+      pullStartY.current = e.touches[0].clientY;
+      isPulling.current = true;
+    }
+  };
+
+  const handleTouchMove = (e) => {
+    if (!isPulling.current) return;
+    const dy = e.touches[0].clientY - pullStartY.current;
+    if (dy > 0) {
+      setPullDistance(Math.min(dy * 0.5, MAX_PULL));
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (!isPulling.current) return;
+    isPulling.current = false;
+    if (pullDistance >= THRESHOLD) {
+      setMessages([]);
+      setHasMore(true);
+      setLoading(true);
+      oldestIdRef.current = null;
+      const timeout = setTimeout(async () => {
+        try {
+          const user = await db.getCurrentUser();
+          setCurrentUser(user);
+          const fresh = await db.getChatMessages(MESSAGES_PER_PAGE);
+          setMessages(fresh);
+          setHasMore(fresh.length >= MESSAGES_PER_PAGE);
+          if (fresh.length > 0) {
+            oldestIdRef.current = fresh[0].id;
+          }
+          setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'instant' }), 60);
+        } catch (_) {}
+        setLoading(false);
+      }, 100);
+    }
+    setPullDistance(0);
+  };
+
   // ── Initial load & Polling ────────────────────────────────
   useEffect(() => {
     let intervalId;
@@ -384,8 +432,19 @@ export const Chat = ({ onNavigate, onShowToast }) => {
       {/* 2. MESSAGES LIST */}
       <div
         ref={listRef}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
         className="flex-grow overflow-y-auto no-scrollbar px-3 pt-2 pb-2 bg-brand-surface/10 space-y-0"
       >
+        {pullDistance > 0 && (
+          <div
+            className="flex items-center justify-center transition-all"
+            style={{ height: pullDistance, opacity: pullDistance / THRESHOLD }}
+          >
+            <span className={`inline-block w-6 h-6 rounded-full border-2 ${pullDistance >= THRESHOLD ? 'border-accent-green' : 'border-brand-muted'} border-t-transparent animate-spin`} />
+          </div>
+        )}
         {/* Load More button */}
         {hasMore && !loading && (
           <div className="flex justify-center pt-1 pb-2">

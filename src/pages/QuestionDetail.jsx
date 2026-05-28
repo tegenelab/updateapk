@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ArrowLeft, MessageSquare, ArrowUp, ShieldAlert, Award, Send, CheckCircle2, Star, Sparkles } from 'lucide-react';
 import { db, getReputationLevel } from '../db/db';
 import { CATEGORIES } from '../db/categories';
@@ -49,6 +49,38 @@ export const QuestionDetail = ({ questionId, onNavigate, onShowToast, onRateLimi
       loadData();
     });
   }, [questionId]);
+
+  // Pull-to-refresh
+  const [pullDistance, setPullDistance] = useState(0);
+  const pullStartY = useRef(0);
+  const isPulling = useRef(false);
+  const scrollRef = useRef(null);
+  const MAX_PULL = 80;
+  const THRESHOLD = 60;
+
+  const handleTouchStart = (e) => {
+    if (scrollRef.current && scrollRef.current.scrollTop <= 0) {
+      pullStartY.current = e.touches[0].clientY;
+      isPulling.current = true;
+    }
+  };
+
+  const handleTouchMove = (e) => {
+    if (!isPulling.current) return;
+    const dy = e.touches[0].clientY - pullStartY.current;
+    if (dy > 0) {
+      setPullDistance(Math.min(dy * 0.5, MAX_PULL));
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (!isPulling.current) return;
+    isPulling.current = false;
+    if (pullDistance >= THRESHOLD) {
+      loadData();
+    }
+    setPullDistance(0);
+  };
 
   const handleUpvoteQuestion = () => {
     // OPTIMIZATION: Defer database upvote calculations to ensure instant touch visual scaling
@@ -259,7 +291,21 @@ export const QuestionDetail = ({ questionId, onNavigate, onShowToast, onRateLimi
       </div>
 
       {/* 2. BODY SCROLL */}
-      <div className="flex-grow overflow-y-auto px-5 py-4 space-y-5 pb-32 no-scrollbar bg-brand-surface/10">
+      <div
+        ref={scrollRef}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className="flex-grow overflow-y-auto px-5 py-4 space-y-5 pb-32 no-scrollbar bg-brand-surface/10"
+      >
+        {pullDistance > 0 && (
+          <div
+            className="flex items-center justify-center transition-all -mt-2"
+            style={{ height: pullDistance, opacity: pullDistance / THRESHOLD }}
+          >
+            <span className={`inline-block w-6 h-6 rounded-full border-2 ${pullDistance >= THRESHOLD ? 'border-accent-green' : 'border-brand-muted'} border-t-transparent animate-spin`} />
+          </div>
+        )}
         
         {/* Full Question Panel */}
         <div className="p-5 bg-white border border-brand-surface rounded-3xl space-y-4 shadow-sm relative overflow-hidden">

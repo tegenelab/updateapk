@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ArrowLeft, Calendar, MapPin, Clock, Plus, Loader2, AlertCircle } from 'lucide-react';
 import { db, getCachedEvents, isEventsCacheStale } from '../db/db';
 
@@ -22,55 +22,55 @@ const formatEventDate = (dateStr) => {
   return `${month} ${day} · ${h12}:${String(minutes).padStart(2, '0')} ${ampm}`;
 };
 
-const EventCard = ({ event, onDelete, currentUserId }) => {
+const EventCard = ({ event, onDelete, currentUserId, onNavigate }) => {
+  const cat = EVENT_CATEGORIES.find(c => c.value === event.category);
+  const isPast = new Date(event.eventDate) < new Date();
   return (
-    <div className="p-4 bg-white border border-brand-surface rounded-3xl shadow-sm space-y-3">
-      <div className="flex items-start justify-between">
-        <div className="flex items-center gap-2">
-          <div
-            className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-extrabold"
-            style={{ backgroundColor: event.authorAvatarColor || '#22C55E' }}
-          >
-            {event.authorName.substring(0, 2).toUpperCase()}
+    <div
+      onClick={() => onNavigate('event-detail', { id: event.id })}
+      className={`group relative overflow-hidden bg-white border border-brand-surface/60 rounded-2xl cursor-pointer transition-all active:scale-[0.98] ${isPast ? 'opacity-50' : 'hover:shadow-md'}`}
+    >
+      {/* Category stripe */}
+      <div className="h-1.5 w-full bg-gradient-to-r from-accent-green to-emerald-300" />
+
+      <div className="p-4 space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              {cat && (
+                <span className="text-[10px] font-bold text-brand-muted flex items-center gap-1 bg-brand-surface/60 px-2 py-0.5 rounded-full">
+                  {cat.emoji} {cat.label}
+                </span>
+              )}
+              {isPast && <span className="text-[10px] font-bold text-brand-muted/50">Past</span>}
+            </div>
+            <h3 className="font-extrabold text-sm text-brand-primary leading-snug line-clamp-1">{event.title}</h3>
           </div>
-          <div>
-            <p className="text-[10px] font-bold text-brand-muted">{event.authorName}</p>
-            <p className="text-[9px] text-brand-muted/60">{new Date(event.createdAt).toLocaleDateString()}</p>
+          <div className="flex items-center gap-2 shrink-0">
+            <div
+              className="w-7 h-7 rounded-full flex items-center justify-center text-white text-[9px] font-extrabold ring-2 ring-white shadow-sm"
+              style={{ backgroundColor: event.authorAvatarColor || '#22C55E' }}
+            >
+              {event.authorName.substring(0, 2).toUpperCase()}
+            </div>
           </div>
         </div>
-        <span className="text-xs px-2 py-0.5 rounded-full bg-brand-surface text-brand-muted font-bold">
-          {EVENT_CATEGORIES.find(c => c.value === event.category)?.emoji} {event.category}
-        </span>
-      </div>
 
-      <div>
-        <h3 className="font-extrabold text-sm text-brand-primary leading-snug">{event.title}</h3>
-        <p className="text-[11px] text-brand-secondary mt-1 leading-relaxed line-clamp-2">{event.description}</p>
-      </div>
+        <p className="text-[11px] text-brand-secondary leading-relaxed line-clamp-2">{event.description}</p>
 
-      <div className="flex flex-wrap gap-2 text-[10px] text-brand-muted font-semibold">
-        <span className="flex items-center gap-1 bg-brand-surface px-2 py-1 rounded-lg">
-          <Clock className="w-3 h-3" />
-          {formatEventDate(event.eventDate)}
-        </span>
-        {event.location && (
-          <span className="flex items-center gap-1 bg-brand-surface px-2 py-1 rounded-lg">
-            <MapPin className="w-3 h-3" />
-            {event.location}
+        <div className="flex items-center gap-3 text-[10px] text-brand-muted font-semibold">
+          <span className="flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5" />
+            {formatEventDate(event.eventDate)}
           </span>
-        )}
-      </div>
-
-      {event.userId === currentUserId && (
-        <div className="flex items-center gap-2 pt-1">
-          <button
-            onClick={() => onDelete(event.id)}
-            className="py-2 px-3 bg-accent-red/10 text-accent-red rounded-xl text-[10px] font-bold hover:bg-accent-red/20 transition-custom"
-          >
-            Delete
-          </button>
+          {event.location && (
+            <span className="flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5" />
+              <span className="truncate max-w-[120px]">{event.location}</span>
+            </span>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 };
@@ -91,6 +91,38 @@ export const Events = ({ onNavigate, onShowToast }) => {
   });
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState('');
+
+  // Pull-to-refresh
+  const [pullDistance, setPullDistance] = useState(0);
+  const pullStartY = useRef(0);
+  const isPulling = useRef(false);
+  const scrollRef = useRef(null);
+  const MAX_PULL = 80;
+  const THRESHOLD = 60;
+
+  const handleTouchStart = (e) => {
+    if (scrollRef.current && scrollRef.current.scrollTop <= 0) {
+      pullStartY.current = e.touches[0].clientY;
+      isPulling.current = true;
+    }
+  };
+
+  const handleTouchMove = (e) => {
+    if (!isPulling.current) return;
+    const dy = e.touches[0].clientY - pullStartY.current;
+    if (dy > 0) {
+      setPullDistance(Math.min(dy * 0.5, MAX_PULL));
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (!isPulling.current) return;
+    isPulling.current = false;
+    if (pullDistance >= THRESHOLD) {
+      loadEvents();
+    }
+    setPullDistance(0);
+  };
 
   const loadEvents = async () => {
     try {
@@ -251,59 +283,84 @@ export const Events = ({ onNavigate, onShowToast }) => {
       )}
 
       {/* MAIN EVENTS VIEW */}
-      <div className="px-5 pt-4 pb-3 flex items-center justify-between border-b border-brand-surface sticky top-0 bg-white z-10 safe-top">
-        <div className="flex items-center gap-3">
-          <button onClick={() => onNavigate('feed')} className="p-2 -ml-2 rounded-full hover:bg-brand-surface text-brand-secondary transition-custom active:scale-90">
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <h1 className="text-sm font-bold text-brand-primary">Events & Meetups</h1>
-        </div>
-        <button onClick={() => setShowCreate(true)} className="p-2 bg-brand-primary text-white rounded-full hover:bg-brand-secondary transition-custom active:scale-90 shadow-md">
-          <Plus className="w-5 h-5" />
+      <div className="px-5 pt-4 pb-3 flex items-center gap-3 border-b border-brand-surface sticky top-0 bg-white z-10 safe-top">
+        <button onClick={() => onNavigate('feed')} className="p-2 -ml-2 rounded-full hover:bg-brand-surface text-brand-secondary transition-custom active:scale-90">
+          <ArrowLeft className="w-5 h-5" />
         </button>
+        <div>
+          <h1 className="text-sm font-bold text-brand-primary">Events</h1>
+          <p className="text-[9px] text-brand-muted font-semibold">{events.length} event{events.length !== 1 ? 's' : ''} in Addis</p>
+        </div>
       </div>
 
-      <div className="flex-grow overflow-y-auto px-5 py-4 space-y-4 pb-24 no-scrollbar bg-brand-surface/10">
+      <div
+        ref={scrollRef}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className="flex-grow overflow-y-auto no-scrollbar bg-brand-surface/10"
+      >
+        {pullDistance > 0 && (
+          <div
+            className="flex items-center justify-center transition-all"
+            style={{ height: pullDistance, opacity: pullDistance / THRESHOLD }}
+          >
+            <span className={`inline-block w-6 h-6 rounded-full border-2 ${pullDistance >= THRESHOLD ? 'border-accent-green' : 'border-brand-muted'} border-t-transparent animate-spin`} />
+          </div>
+        )}
         {loading ? (
-          <div className="space-y-4">
+          <div className="p-5 space-y-3">
             {[1, 2, 3].map(i => (
-              <div key={i} className="h-40 rounded-3xl animate-shimmer" />
+              <div key={i} className="h-28 rounded-2xl animate-shimmer" />
             ))}
           </div>
         ) : events.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <Calendar className="w-12 h-12 text-brand-muted/30 mb-3" />
-            <h3 className="text-sm font-extrabold text-brand-primary">No events yet</h3>
-            <p className="text-[11px] text-brand-muted mt-1 max-w-xs">Be the first to organize a meetup, workshop, or social gathering!</p>
-            <button onClick={() => setShowCreate(true)} className="mt-5 py-2.5 px-5 bg-brand-primary text-white text-xs font-bold rounded-2xl hover:bg-brand-secondary transition-custom flex items-center gap-1.5">
-              <Plus className="w-4 h-4" /> Create Event
-            </button>
+          <div className="flex flex-col items-center justify-center py-20 text-center px-8">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-accent-green to-emerald-300 flex items-center justify-center mb-4 shadow-lg">
+              <Calendar className="w-8 h-8 text-white" />
+            </div>
+            <h3 className="text-base font-extrabold text-brand-primary">No events yet</h3>
+            <p className="text-xs text-brand-muted mt-1.5 max-w-xs">Be the first to organize a meetup, workshop, or social gathering in Addis!</p>
           </div>
         ) : (
-          <>
+          <div className="p-5 space-y-5">
             {upcomingEvents.length > 0 && (
               <div>
-                <h3 className="text-[10px] font-extrabold text-brand-muted uppercase tracking-wider px-1 mb-3">Upcoming ({upcomingEvents.length})</h3>
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="w-2 h-2 rounded-full bg-accent-green" />
+                  <h3 className="text-[10px] font-extrabold text-brand-muted uppercase tracking-wider">Upcoming ({upcomingEvents.length})</h3>
+                </div>
                 <div className="space-y-3">
                   {upcomingEvents.map(e => (
-                    <EventCard key={e.id} event={e} onDelete={handleDelete} currentUserId={currentUser?.id} />
+                    <EventCard key={e.id} event={e} onDelete={handleDelete} currentUserId={currentUser?.id} onNavigate={onNavigate} />
                   ))}
                 </div>
               </div>
             )}
             {pastEvents.length > 0 && (
               <div>
-                <h3 className="text-[10px] font-extrabold text-brand-muted uppercase tracking-wider px-1 mb-3 mt-6">Past ({pastEvents.length})</h3>
-                <div className="space-y-3 opacity-60">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="w-2 h-2 rounded-full bg-brand-muted/40" />
+                  <h3 className="text-[10px] font-extrabold text-brand-muted uppercase tracking-wider">Past ({pastEvents.length})</h3>
+                </div>
+                <div className="space-y-3">
                   {pastEvents.map(e => (
-                    <EventCard key={e.id} event={e} onDelete={handleDelete} currentUserId={currentUser?.id} />
+                    <EventCard key={e.id} event={e} onDelete={handleDelete} currentUserId={currentUser?.id} onNavigate={onNavigate} />
                   ))}
                 </div>
               </div>
             )}
-          </>
+          </div>
         )}
       </div>
+
+      {/* FAB */}
+      <button
+        onClick={() => setShowCreate(true)}
+        className="absolute bottom-6 right-5 w-12 h-12 bg-gradient-to-br from-accent-green to-emerald-400 text-white rounded-2xl shadow-xl flex items-center justify-center active:scale-90 transition-transform z-20 hover:shadow-2xl"
+      >
+        <Plus className="w-6 h-6" />
+      </button>
     </div>
   );
 };

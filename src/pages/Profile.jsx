@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Calendar, HelpCircle, MessageSquare, ChevronRight, ShieldAlert, Moon, Sun, Edit3, Palette, Save, X } from 'lucide-react';
 import { db, getReputationLevel } from '../db/db';
 import { CATEGORIES } from '../db/categories';
@@ -42,7 +42,7 @@ export const Profile = ({ onNavigate, onShowToast }) => {
     } else {
       document.documentElement.removeAttribute('data-theme');
     }
-    localStorage.setItem('aa_dark_mode', darkMode ? '0' : '1');
+    localStorage.setItem('aa_dark_mode', darkMode ? '1' : '0');
   }, [darkMode]);
 
   const handleAvatarClick = async () => {
@@ -114,6 +114,38 @@ export const Profile = ({ onNavigate, onShowToast }) => {
       loadUserData();
     });
   }, []);
+
+  // Pull-to-refresh
+  const [pullDistance, setPullDistance] = useState(0);
+  const pullStartY = useRef(0);
+  const isPulling = useRef(false);
+  const scrollRef = useRef(null);
+  const MAX_PULL = 80;
+  const THRESHOLD = 60;
+
+  const handleTouchStart = (e) => {
+    if (scrollRef.current && scrollRef.current.scrollTop <= 0) {
+      pullStartY.current = e.touches[0].clientY;
+      isPulling.current = true;
+    }
+  };
+
+  const handleTouchMove = (e) => {
+    if (!isPulling.current) return;
+    const dy = e.touches[0].clientY - pullStartY.current;
+    if (dy > 0) {
+      setPullDistance(Math.min(dy * 0.5, MAX_PULL));
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (!isPulling.current) return;
+    isPulling.current = false;
+    if (pullDistance >= THRESHOLD) {
+      loadUserData();
+    }
+    setPullDistance(0);
+  };
 
   const handleSaveBio = async () => {
     setSaving(true);
@@ -236,7 +268,21 @@ export const Profile = ({ onNavigate, onShowToast }) => {
       </div>
 
       {/* 2. PROFILE BODY SCROLL */}
-      <div className="flex-grow overflow-y-auto px-5 py-5 space-y-5 pb-24 no-scrollbar bg-brand-surface/20">
+      <div
+        ref={scrollRef}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className="flex-grow overflow-y-auto px-5 py-5 space-y-5 pb-24 no-scrollbar bg-brand-surface/20"
+      >
+        {pullDistance > 0 && (
+          <div
+            className="flex items-center justify-center transition-all -mt-3"
+            style={{ height: pullDistance, opacity: pullDistance / THRESHOLD }}
+          >
+            <span className={`inline-block w-6 h-6 rounded-full border-2 ${pullDistance >= THRESHOLD ? 'border-accent-green' : 'border-brand-muted'} border-t-transparent animate-spin`} />
+          </div>
+        )}
         
         {/* User Card */}
         <div className="bg-white border border-brand-surface rounded-3xl p-5 shadow-sm flex flex-col items-center text-center relative overflow-hidden">
