@@ -63,9 +63,9 @@ export const TelegramLogin = ({ onLinked, onError }) => {
     let handler;
     (async () => {
       const { App } = await import('@capacitor/app');
-      handler = await App.addListener('appUrlOpen', async (data) => {
-        const url = data.url;
-        if (!url.includes('app142436382-login.tg.dev')) return;
+
+      const handleUrl = (url) => {
+        if (!url.startsWith('askaddis://telegram-login') && !url.includes('app142436382-login.tg.dev')) return;
         setLoading(false);
 
         const params = new URLSearchParams(url.split('?')[1] || '');
@@ -75,13 +75,13 @@ export const TelegramLogin = ({ onLinked, onError }) => {
         if (error) { onError?.(error); return; }
         if (!code) { onError?.('No auth code received'); return; }
 
-        try {
-          const idToken = await exchangeCode(code);
-          await processToken(idToken, onLinked, onError);
-        } catch (err) {
-          onError?.(err.message);
-        }
-      });
+        exchangeCode(code).then(idToken => processToken(idToken, onLinked, onError)).catch(err => onError?.(err.message));
+      };
+
+      const launch = await App.getLaunchUrl();
+      if (launch?.url) handleUrl(launch.url);
+
+      handler = await App.addListener('appUrlOpen', (data) => handleUrl(data.url));
     })();
 
     return () => { handler?.remove(); };
@@ -107,14 +107,14 @@ export const TelegramLogin = ({ onLinked, onError }) => {
   const handleNativeLogin = async () => {
     setLoading(true);
     try {
+      const { Browser } = await import('@capacitor/browser');
       const params = new URLSearchParams({
         client_id: String(CLIENT_ID),
-        redirect_uri: APP_LINK,
+        redirect_uri: `https://askaddis.vercel.app/tg-callback`,
         response_type: 'code',
         scope: 'openid profile',
         state: crypto.randomUUID(),
       });
-      const { Browser } = await import('@capacitor/browser');
       await Browser.open({ url: `https://oauth.telegram.org/auth?${params}`, windowName: '_blank' });
     } catch (err) {
       setLoading(false);

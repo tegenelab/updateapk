@@ -15,6 +15,7 @@ const EmergencyPage = lazy(() => import('./pages/Emergency'));
 const ChatPage      = lazy(() => import('./pages/Chat'));
 const EventsPage    = lazy(() => import('./pages/Events'));
 const EventDetailPage = lazy(() => import('./pages/EventDetail'));
+const TgCallbackPage = lazy(() => import('./pages/TgCallback'));
 
 // Restore dark mode preference on mount
 (function initTheme() {
@@ -146,6 +147,15 @@ function App() {
     setHistory(newHistory);
     setCurrentScreen(prevScreen);
   }, [history, navigate]);
+
+  // If URL path is /tg-callback, render standalone callback page outside app shell
+  if (typeof window !== 'undefined' && window.location.pathname === '/tg-callback') {
+    return (
+      <Suspense fallback={<div className="flex items-center justify-center h-screen"><div className="w-9 h-9 border-4 border-brand-surface border-t-accent-green rounded-full animate-spin" /></div>}>
+        <TgCallbackPage />
+      </Suspense>
+    );
+  }
 
   const renderScreenContent = () => {
     switch (currentScreen) {
